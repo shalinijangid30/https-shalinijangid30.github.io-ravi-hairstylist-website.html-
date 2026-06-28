@@ -531,7 +531,7 @@ if(window.gsap && window.ScrollTrigger){
         opacity: 1, y: 0, scale: 1, duration: 0.9, ease: 'power2.out',
         scrollTrigger: {
           trigger: '.hero',
-          start: ()=>`top+=${window.innerHeight*0.1} top`,
+          start: 'top+=30px top',
           toggleActions: 'play none none none',
           invalidateOnRefresh: true,
         }
