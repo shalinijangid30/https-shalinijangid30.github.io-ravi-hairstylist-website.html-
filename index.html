@@ -120,6 +120,7 @@ nav.main-nav a:hover{opacity:1;}
   width:min(360px,72vw); aspect-ratio:480/706;
   border-radius:2px; overflow:hidden;
   box-shadow:0 60px 120px rgba(0,0,0,0.55), 0 0 0 1px var(--line);
+  opacity:0;
 }
 .hero-media video{width:100%; height:100%; object-fit:cover;}
 .hero-vignette{
@@ -202,22 +203,24 @@ nav.main-nav a:hover{opacity:1;}
 .work{padding:130px 0 0;}
 .work-head{display:flex; justify-content:space-between; align-items:flex-end; margin-bottom:50px; flex-wrap:wrap; gap:16px;}
 .work-head h2{font-size:clamp(2.1rem,4vw,3.1rem); font-weight:500; margin-top:14px;}
-.work-pin{height:100vh; overflow:hidden; position:relative;}
-.work-track{display:flex; height:100%; will-change:transform;}
+.work-pin{height:100vh; overflow:hidden; position:relative; perspective:900px;}
+.work-track{position:absolute; inset:0;}
 .work-slide{
-  flex:0 0 auto; width:62vw; max-width:540px; height:100%;
-  padding:0 26px; display:flex; flex-direction:column; justify-content:center;
+  position:absolute; top:50%; left:50%;
+  transform:translate(-50%,-50%) scale(0.08);
+  opacity:0;
+  width:min(300px,54vw);
+  display:flex; flex-direction:column; align-items:center;
 }
 .work-slide .frame{
   width:100%; aspect-ratio:3/4; overflow:hidden; border-radius:2px;
   box-shadow:0 40px 90px rgba(0,0,0,0.55);
 }
-.work-slide .frame img{width:100%; height:100%; object-fit:cover; transition:transform .6s ease;}
-.work-slide:hover .frame img{transform:scale(1.04);}
-.work-slide .num{font-size:0.7rem; letter-spacing:0.12em; color:var(--champagne-light); opacity:0.7;}
-.work-slide .cap{font-family:'Bodoni Moda',serif; font-style:italic; font-size:1.25rem; margin-top:14px;}
+.work-slide .frame img{width:100%; height:100%; object-fit:cover;}
+.work-slide .num{font-size:0.7rem; letter-spacing:0.12em; color:var(--champagne-light); opacity:0.7; margin-top:14px;}
+.work-slide .cap{font-family:'Bodoni Moda',serif; font-style:italic; font-size:1.25rem; margin-top:6px; text-align:center;}
 .work-slide.end{
-  align-items:flex-start; justify-content:center; max-width:420px;
+  width:min(420px,80vw); flex-direction:column; align-items:flex-start; justify-content:center;
 }
 .work-slide.end h3{font-size:clamp(1.8rem,4vw,2.6rem); font-weight:500; margin-bottom:18px;}
 .work-slide.end a{
@@ -227,8 +230,12 @@ nav.main-nav a:hover{opacity:1;}
 }
 .work-slide.end a:hover{background:var(--champagne); color:var(--ink);}
 /* mobile / fallback: plain horizontal scroll */
-.work-track.plain{overflow-x:auto; scroll-snap-type:x mandatory; -webkit-overflow-scrolling:touch;}
-.work-track.plain .work-slide{scroll-snap-align:start;}
+.work-track.plain{display:flex; overflow-x:auto; scroll-snap-type:x mandatory; -webkit-overflow-scrolling:touch;}
+.work-track.plain .work-slide{
+  position:static; transform:none; opacity:1;
+  flex:0 0 auto; width:80vw; scroll-snap-align:start;
+  padding:0 16px; align-items:flex-start; justify-content:center; height:100vh;
+}
 .work-track.plain::-webkit-scrollbar{display:none;}
 
 /* ===================== BOOK ===================== */
@@ -399,6 +406,7 @@ footer{padding:60px 0 36px; border-top:1px solid var(--line);}
       </div>
     </div>
   </div>
+  <div id="workSpacer"></div>
 </section>
 
 <div class="marquee-band alt" aria-hidden="true">
@@ -498,42 +506,161 @@ document.querySelectorAll('.reveal').forEach(el=> io.observe(el));
 if(window.gsap && window.ScrollTrigger){
   gsap.registerPlugin(ScrollTrigger);
 
-  if(!reduceMotion){
-    // hero parallax wordmark layers
-    gsap.to('#layer1', {yPercent:-30, xPercent:-6, ease:'none', scrollTrigger:{trigger:'.hero', start:'top top', end:'bottom top', scrub:true}});
-    gsap.to('#layer2', {yPercent:40, xPercent:8, ease:'none', scrollTrigger:{trigger:'.hero', start:'top top', end:'bottom top', scrub:true}});
-    gsap.to('#layer3', {yPercent:-60, xPercent:14, ease:'none', scrollTrigger:{trigger:'.hero', start:'top top', end:'bottom top', scrub:true}});
+  function initGSAP(){
 
-    // hero load-in
-    gsap.from('.hero-media', {opacity:0, y:30, duration:1.1, ease:'power2.out', delay:.2});
+  if(!reduceMotion){
+    // hero parallax wordmark layers (end extended to cover pin duration)
+    gsap.to('#layer1', {yPercent:-30, xPercent:-6, ease:'none', scrollTrigger:{trigger:'.hero', start:'top top', end:()=>`+=${window.innerHeight*1.8}`, scrub:true, invalidateOnRefresh:true}});
+    gsap.to('#layer2', {yPercent:40,  xPercent:8,  ease:'none', scrollTrigger:{trigger:'.hero', start:'top top', end:()=>`+=${window.innerHeight*1.8}`, scrub:true, invalidateOnRefresh:true}});
+    gsap.to('#layer3', {yPercent:-60, xPercent:14, ease:'none', scrollTrigger:{trigger:'.hero', start:'top top', end:()=>`+=${window.innerHeight*1.8}`, scrub:true, invalidateOnRefresh:true}});
+
+    // pin hero for 1 extra viewport of scroll, then reveal video over RAVI background
+    ScrollTrigger.create({
+      id: 'heropin',
+      trigger: '.hero',
+      start: 'top top',
+      end: ()=>`+=${window.innerHeight}`,
+      pin: true,
+      scrub: true,
+      invalidateOnRefresh: true,
+    });
+
+    gsap.fromTo('.hero-media',
+      { opacity: 0, y: 70, scale: 0.88 },
+      {
+        opacity: 1, y: 0, scale: 1, ease: 'power2.out',
+        scrollTrigger: {
+          trigger: '.hero',
+          start: ()=>`top+=${window.innerHeight*0.2} top`,
+          end:   ()=>`top+=${window.innerHeight*0.85} top`,
+          scrub: 1,
+          invalidateOnRefresh: true,
+        }
+      }
+    );
+
     gsap.from('.hero-copy', {opacity:0, y:20, duration:1, ease:'power2.out', delay:.5});
+  } else {
+    // reduced motion: show video immediately
+    gsap.set('.hero-media', {opacity:1});
   }
 
-  // horizontal scroll-jacked work gallery — desktop only
+  // warp-parallax work gallery — desktop only
   function setupWorkPin(){
-    const track = document.getElementById('workTrack');
+    const track  = document.getElementById('workTrack');
+    const spacer = document.getElementById('workSpacer');
+
+    ScrollTrigger.getAll().forEach(st => { if(st.vars.id && st.vars.id.startsWith('work')) st.kill(); });
+    gsap.set('.work-slide', {clearProps:'all'});
     track.classList.remove('plain');
-    ScrollTrigger.getAll().forEach(st => { if(st.vars.id === 'workpin') st.kill(); });
+
     if(window.innerWidth >= 860 && !reduceMotion){
-      const distance = track.scrollWidth - window.innerWidth;
-      if(distance > 0){
-        gsap.to(track, {
-          x: -distance, ease:'none',
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+
+      const cards    = gsap.utils.toArray('#workTrack .work-slide:not(.end)');
+      const endCard  = document.querySelector('#workTrack .work-slide.end');
+      const N        = cards.length;
+      const perCardVH = 80;
+      const totalPx   = N * perCardVH * vh / 100;
+      const pinDist   = totalPx - vh;
+
+      spacer.style.height = pinDist + 'px';
+
+      ScrollTrigger.create({
+        id: 'workpin',
+        trigger: '.work-pin',
+        start: 'top top',
+        end: ()=>`+=${pinDist}`,
+        pin: true,
+        scrub: true,
+        invalidateOnRefresh: true,
+      });
+
+      // radial directions — cards streak outward from centre like a starfield
+      const dirs = [
+        { x: -vw * 0.58, y: -vh * 0.38 },
+        { x:  vw * 0.58, y: -vh * 0.38 },
+        { x: -vw * 0.58, y:  vh * 0.38 },
+        { x:  vw * 0.58, y:  vh * 0.38 },
+        { x: -vw * 0.72, y:  0          },
+        { x:  vw * 0.72, y:  0          },
+        { x:  0,          y: -vh * 0.68 },
+        { x:  0,          y:  vh * 0.68 },
+      ];
+      // depth: 0 = close (larger, faster), 1 = far (smaller, slower)
+      const depths = [0, 0.7, 0.3, 1, 0.2, 0.8, 0.5, 0.9];
+
+      const scrollUnit = pinDist / N;
+
+      cards.forEach((card, i) => {
+        const dir   = dirs[i % dirs.length];
+        const depth = depths[i % depths.length];
+
+        // closer cards grow bigger and travel further
+        const peakScale = 0.55 + (1 - depth) * 0.65;
+        const exitScale = 0.8  + (1 - depth) * 0.9;
+        const reach     = 0.65 + (1 - depth) * 0.35;
+
+        const startScroll = i * scrollUnit;
+        const endScroll   = Math.min((i + 1.6) * scrollUnit, pinDist);
+
+        // set initial state
+        gsap.set(card, {transformOrigin:'center center', scale:0.08, opacity:0, x:0, y:0});
+
+        gsap.to(card, {
+          ease: 'none',
+          keyframes: [
+            { scale: peakScale * 0.45, opacity: 1,   x: dir.x * 0.25 * reach, y: dir.y * 0.25 * reach, ease:'power1.in' },
+            { scale: peakScale,        opacity: 1,   x: dir.x * 0.6  * reach, y: dir.y * 0.6  * reach, ease:'power2.in' },
+            { scale: exitScale,        opacity: 0,   x: dir.x        * reach, y: dir.y        * reach, ease:'power3.in' },
+          ],
+          scrollTrigger: {
+            id: `workcard-${i}`,
+            trigger: '.work-pin',
+            start: `top+=${startScroll} top`,
+            end:   `top+=${endScroll} top`,
+            scrub: true,
+            invalidateOnRefresh: true,
+          }
+        });
+      });
+
+      // end card fades in centred after last image has peaked
+      if(endCard){
+        gsap.set(endCard, {opacity:0, y:30, scale:0.95});
+        gsap.to(endCard, {
+          opacity:1, y:0, scale:1,
           scrollTrigger:{
-            id:'workpin', trigger:'.work-pin', start:'top top',
-            end: '+=' + distance, scrub:true, pin:true, invalidateOnRefresh:true
+            id:'workcard-end',
+            trigger:'.work-pin',
+            start:`top+=${(N - 0.6) * scrollUnit} top`,
+            end:  `top+=${pinDist} top`,
+            scrub: true,
+            invalidateOnRefresh: true,
           }
         });
       }
+
     } else {
-      gsap.set(track, {x:0});
+      // mobile / reduced-motion: plain horizontal scroll
+      spacer.style.height = '0px';
       track.classList.add('plain');
     }
   }
-  setupWorkPin();
-  window.addEventListener('resize', ()=> { ScrollTrigger.refresh(); });
+    setupWorkPin();
+    window.addEventListener('resize', ()=>{ ScrollTrigger.refresh(); });
+  } // end initGSAP
+
+  // defer init until layout is complete so window.innerHeight is reliable
+  if(document.readyState === 'complete'){
+    initGSAP();
+  } else {
+    window.addEventListener('load', initGSAP);
+  }
 }else{
-  // no GSAP available — ensure work track is at least scrollable
+  // no GSAP: show video immediately and make work track scrollable
+  document.querySelector('.hero-media').style.opacity = '1';
   document.getElementById('workTrack').classList.add('plain');
 }
 </script>
