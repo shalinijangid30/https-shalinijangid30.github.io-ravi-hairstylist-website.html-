@@ -572,73 +572,72 @@ if(window.gsap && window.ScrollTrigger){
         start: 'top top',
         end: ()=>`+=${pinDist}`,
         pin: true,
-        scrub: true,
+        anticipatePin: 1,
         invalidateOnRefresh: true,
       });
 
-      // radial directions — cards streak outward from centre like a starfield
+      // Radial exit directions for each card (4 quadrants)
       const dirs = [
-        { x: -vw * 0.58, y: -vh * 0.38 },
-        { x:  vw * 0.58, y: -vh * 0.38 },
-        { x: -vw * 0.58, y:  vh * 0.38 },
-        { x:  vw * 0.58, y:  vh * 0.38 },
-        { x: -vw * 0.72, y:  0          },
-        { x:  vw * 0.72, y:  0          },
-        { x:  0,          y: -vh * 0.68 },
-        { x:  0,          y:  vh * 0.68 },
+        { x: -vw * 0.62, y: -vh * 0.42 }, // top-left
+        { x:  vw * 0.62, y: -vh * 0.42 }, // top-right
+        { x: -vw * 0.62, y:  vh * 0.42 }, // bottom-left
+        { x:  vw * 0.62, y:  vh * 0.42 }, // bottom-right
       ];
-      // depth: 0 = close (larger, faster), 1 = far (smaller, slower)
-      const depths = [0, 0.7, 0.3, 1, 0.2, 0.8, 0.5, 0.9];
 
-      const scrollUnit = pinDist / N;
+      // Initial "at rest" positions — spread like a 2×2 grid so all 4 are
+      // visible as soon as the user arrives at the work section
+      const restPos = [
+        { x: -vw * 0.18, y: -vh * 0.15, scale: 0.38, opacity: 0.85 },
+        { x:  vw * 0.18, y: -vh * 0.15, scale: 0.28, opacity: 0.75 },
+        { x: -vw * 0.18, y:  vh * 0.15, scale: 0.22, opacity: 0.65 },
+        { x:  vw * 0.18, y:  vh * 0.15, scale: 0.32, opacity: 0.80 },
+      ];
 
+      // Exit scales — closer (larger rest scale) moves further and grows more
+      const exitScales = [1.6, 1.2, 1.0, 1.4];
+
+      // Set initial state: all 4 cards spread & visible
       cards.forEach((card, i) => {
-        const dir   = dirs[i % dirs.length];
-        const depth = depths[i % depths.length];
-
-        // closer cards grow bigger and travel further
-        const peakScale = 0.55 + (1 - depth) * 0.65;
-        const exitScale = 0.8  + (1 - depth) * 0.9;
-        const reach     = 0.65 + (1 - depth) * 0.35;
-
-        const startScroll = i * scrollUnit;
-        const endScroll   = Math.min((i + 1.6) * scrollUnit, pinDist);
-
-        // set initial state
-        gsap.set(card, {transformOrigin:'center center', scale:0.08, opacity:0, x:0, y:0});
-
-        gsap.to(card, {
-          ease: 'none',
-          keyframes: [
-            { scale: peakScale * 0.45, opacity: 1,   x: dir.x * 0.25 * reach, y: dir.y * 0.25 * reach, ease:'power1.in' },
-            { scale: peakScale,        opacity: 1,   x: dir.x * 0.6  * reach, y: dir.y * 0.6  * reach, ease:'power2.in' },
-            { scale: exitScale,        opacity: 0,   x: dir.x        * reach, y: dir.y        * reach, ease:'power3.in' },
-          ],
-          scrollTrigger: {
-            id: `workcard-${i}`,
-            trigger: '.work-pin',
-            start: `top+=${startScroll} top`,
-            end:   `top+=${endScroll} top`,
-            scrub: true,
-            invalidateOnRefresh: true,
-          }
+        const r = restPos[i % restPos.length];
+        gsap.set(card, {
+          transformOrigin: 'center center',
+          x: r.x, y: r.y,
+          scale: r.scale,
+          opacity: r.opacity,
         });
       });
 
-      // end card fades in centred after last image has peaked
+      // Single scrub timeline — all cards animate simultaneously
+      const tl = gsap.timeline({
+        scrollTrigger: {
+          id: 'workpin-tl',
+          trigger: '.work-pin',
+          start: 'top top',
+          end: ()=>`+=${pinDist}`,
+          scrub: 1.2,
+          invalidateOnRefresh: true,
+        }
+      });
+
+      cards.forEach((card, i) => {
+        const dir = dirs[i % dirs.length];
+        const exitScale = exitScales[i % exitScales.length];
+        // slight stagger (0.04 per card) so they don't all exit at identical time
+        tl.to(card, {
+          x: dir.x, y: dir.y,
+          scale: exitScale,
+          opacity: 0,
+          ease: 'power2.in',
+        }, i * 0.04);
+      });
+
+      // end card: fades in at 80% of scroll progress, replaces the warp cards
       if(endCard){
-        gsap.set(endCard, {opacity:0, y:30, scale:0.95});
-        gsap.to(endCard, {
+        gsap.set(endCard, {opacity:0, y:30, scale:0.92, x:0});
+        tl.to(endCard, {
           opacity:1, y:0, scale:1,
-          scrollTrigger:{
-            id:'workcard-end',
-            trigger:'.work-pin',
-            start:`top+=${(N - 0.6) * scrollUnit} top`,
-            end:  `top+=${pinDist} top`,
-            scrub: true,
-            invalidateOnRefresh: true,
-          }
-        });
+          ease: 'power1.out',
+        }, 0.75); // starts at 75% of the timeline
       }
 
     } else {
