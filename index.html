@@ -528,12 +528,11 @@ if(window.gsap && window.ScrollTrigger){
     gsap.fromTo('.hero-media',
       { opacity: 0, y: 70, scale: 0.88 },
       {
-        opacity: 1, y: 0, scale: 1, ease: 'power2.out',
+        opacity: 1, y: 0, scale: 1, duration: 0.9, ease: 'power2.out',
         scrollTrigger: {
           trigger: '.hero',
-          start: ()=>`top+=${window.innerHeight*0.2} top`,
-          end:   ()=>`top+=${window.innerHeight*0.85} top`,
-          scrub: 1,
+          start: ()=>`top+=${window.innerHeight*0.5} top`,
+          toggleActions: 'play none none none',
           invalidateOnRefresh: true,
         }
       }
